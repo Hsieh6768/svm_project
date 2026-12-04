@@ -1,9 +1,10 @@
 """Task 2：定义数字对照关系，调用公共训练与测试模块。"""
 from itertools import product
 from data import load_dataset
-from train import run_comparisons, search_parameters, freeze_selection, refit_final_models
+from train import run_comparisons, search_parameters, freeze_selection, refit_final_models, validation_candidate
 from test import evaluate_test
 from utils import save_table
+from visualize import write_evaluation
 
 
 def validate(cfg, data):
@@ -29,6 +30,14 @@ def validate(cfg, data):
                                      cfg.selection_metric)
     save_table(cfg.output / "search_validation.csv", rows)
     freeze_selection(cfg, data, candidates, rows, winner, {"baseline": baseline})
+    for name, params in [("D1", rbf), ("selected", candidates[winner])]:
+        _, prediction, _ = validation_candidate(
+            params, settings, data.train, data.validation, name
+        )
+        write_evaluation(
+            cfg.output, f"{name}_validation",
+            prediction, *data.validation, data.names, cfg.error_count
+        )
 
 
 def run(cfg, stage):
