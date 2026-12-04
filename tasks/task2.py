@@ -1,7 +1,7 @@
 """Task 2：定义数字对照关系，调用公共训练与测试模块。"""
 from itertools import product
 from data import load_dataset
-from train import run_comparisons, search_parameters, freeze_selection, refit_final_models, validation_candidate
+from train import run_comparisons, search_parameters, freeze_selection, refit_final_models, validation_candidate, validate_soft_vote
 from test import evaluate_test
 from utils import save_table
 from visualize import write_evaluation
@@ -62,6 +62,14 @@ def validate(cfg, data):
         )
 
     save_table(cfg.output / "projection_validation.csv", projection_rows)
+
+    # 扩展实验：两个 SVM 的概率融合
+    validate_soft_vote(
+        cfg, data, settings,
+        d1_params=rbf,
+        selected_params=candidates[winner],
+        weight_d1=0.5
+    )
 
 
 def run(cfg, stage):

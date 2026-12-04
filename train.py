@@ -5,6 +5,10 @@ import numpy as np
 from model import build_pipeline
 from utils import (save_json, read_json, save_table, metric_row,
                    json_digest, file_digest)
+from visualize import write_evaluation
+
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.metrics import accuracy_score, f1_score
 
 
 def fit_model(model, X, y):
@@ -40,6 +44,70 @@ def search_parameters(candidates, settings, train_set, val_set, selection_metric
     # 平分时选最早列出的候选；候选顺序固定，不使用测试结果或运行耗时破平局。
     winner = max(range(len(rows)), key=lambda i: rows[i][selection_metric])
     return rows, winner
+
+
+def validate_soft_vote(cfg, data, settings,
+                       d1_params, selected_params, weight_d1=0.5):
+    # 两个 SVM 进行概率校准与软投票，只评估验证集。
+    if not 0 <= weight_d1 <= 1:
+        raise ValueError("weight_d1 必须在 [0, 1] 内")
+
+    X_train, y_train = data.train
+    X_val, y_val = data.validation
+    results = {}
+
+    # 分别训练两个经过概率校准的 SVM
+    for name, params in [
+        ("D1", d1_params),
+        ("selected", selected_params)
+    ]:
+        model = CalibratedClassifierCV(
+            estimator=build_pipeline(params, settings),
+            method="sigmoid",
+            cv=5,
+            ensemble=False
+        )
+        seconds = fit_model(model, X_train, y_train)
+        results[name] = {
+            "classes": model.classes_,
+            "proba": model.predict_proba(X_val),
+            "seconds": seconds
+        }
+    a = results["D1"]
+    b = results["selected"]
+
+    # 确保两个模型的概率列对应相同类别
+    if not np.array_equal(a["classes"], b["classes"]):
+        raise ValueError("两个模型的类别顺序不一致")
+
+    # 概率加权融合
+    fused_proba = weight_d1 * a["proba"] + (1 - weight_d1) * b["proba"]
+    experiments = [
+        ("D1_calibrated", a["proba"], a["seconds"]),
+        ("selected_calibrated", b["proba"], b["seconds"]),
+        ("soft_vote", fused_proba, a["seconds"] + b["seconds"])
+    ]
+    rows = []
+    for name, proba, seconds in experiments:
+        prediction = a["classes"][proba.argmax(axis=1)]
+        rows.append({
+            "model": name,
+            "accuracy": accuracy_score(y_val, prediction),
+            "macro_f1": f1_score(
+                y_val, prediction,
+                average="macro",
+                zero_division=0
+            ),
+            "fit_seconds": seconds,
+            "weight_D1": (weight_d1 if name == "soft_vote" else None)
+        })
+        write_evaluation(
+            cfg.output, f"{name}_validation",
+            prediction, X_val, y_val, data.names, cfg.error_count
+        )
+    save_table(cfg.output / "soft_vote_validation.csv", rows)
+
+    return rows
 
 
 def freeze_selection(cfg, data, candidates, rows, winner, reference_models):
