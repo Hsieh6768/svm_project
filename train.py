@@ -47,7 +47,7 @@ def search_parameters(candidates, settings, train_set, val_set, selection_metric
 
 
 def validate_soft_vote(cfg, data, settings,
-                       d1_params, winner_params, weight_d1=0.5):
+                       d1_params, search_winner_params, weight_d1=0.5):
     # 两个 SVM 进行概率校准与软投票，只评估验证集。
     if not 0 <= weight_d1 <= 1:
         raise ValueError("weight_d1 必须在 [0, 1] 内")
@@ -59,7 +59,7 @@ def validate_soft_vote(cfg, data, settings,
     # 分别训练两个经过概率校准的 SVM
     for name, params in [
         ("D1", d1_params),
-        ("search_winner", winner_params)
+        ("search_winner", search_winner_params)
     ]:
         model = CalibratedClassifierCV(
             estimator=build_pipeline(params, settings),
