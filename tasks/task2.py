@@ -17,8 +17,8 @@ def validate(cfg, data):
                    "D2": {**rbf, "standardize": True},
                    "D3": {**rbf, "standardize": True, "pca": .95}}
     settings = {"dataset": cfg.dataset, "hog": cfg.hog}
-    rows = run_comparisons(experiments, settings, data.train, data.validation)
-    save_table(cfg.output / "ablation_validation.csv", rows)
+    ablation_rows = run_comparisons(experiments, settings, data.train, data.validation)
+    save_table(cfg.output / "ablation_validation.csv", ablation_rows)
 
     # 搜索与单变量对照分开：不能把搜索后的总提升归因于其中某个因素。
     candidates = [baseline]
@@ -26,10 +26,10 @@ def validate(cfg, data):
     candidates += [{"kernel": "rbf", "C": c, "gamma": gamma,
                     "standardize": True, "pca": pca}
                    for c, gamma, pca in product(cfg.c_values, cfg.gamma_values, cfg.pca_values)]
-    rows, winner = search_parameters(candidates, settings, data.train, data.validation,
+    search_rows, winner = search_parameters(candidates, settings, data.train, data.validation,
                                      cfg.selection_metric)
-    save_table(cfg.output / "search_validation.csv", rows)
-    freeze_selection(cfg, data, candidates, rows, winner, {"baseline": baseline})
+    save_table(cfg.output / "search_validation.csv", search_rows)
+    freeze_selection(cfg, data, candidates, search_rows, winner, {"baseline": baseline})
     for name, params in [("D1", rbf), ("selected", candidates[winner])]:
         _, prediction, _ = validation_candidate(
             params, settings, data.train, data.validation, name
@@ -39,28 +39,41 @@ def validate(cfg, data):
             prediction, *data.validation, data.names, cfg.error_count
         )
 
-    # 自主策略：在参数搜索最优模型上增加水平、垂直投影特征
-    selected_params = candidates[winner]
-    projection_rows = [
-        {**rows[winner], "model": "P0"}
+    # 自主策略：比较 D1、winner 在加入投影特征前后的性能
+    projection_bases = [
+        ("D1", rbf, ablation_rows[1]),
+        ("winner", candidates[winner], search_rows[winner])
     ]
-    for i, weight in enumerate((0.25, 0.5, 1.0, 2.0), start=1):
-        name = f"P{i}"
-        params = {
-            **selected_params,
-            "feature": "projection",
-            "projection_weight": weight
-        }
-
-        _, prediction, row = validation_candidate(
-            params, settings, data.train, data.validation, name
-        )
-        projection_rows.append(row)
-        write_evaluation(
-            cfg.output, f"{name}_validation",
-            prediction, *data.validation, data.names, cfg.error_count
-        )
-
+    projection_rows = []
+    for base_name, base_params, base_row in projection_bases:
+        # P0：原始模型，无投影特征
+        projection_rows.append({
+            **base_row,
+            "model": f"{base_name}_P0",
+            "base_model": base_name,
+            "projection_weight": 0.0
+        })
+        # P1～P4：不同投影权重
+        for i, weight in enumerate((0.25, 0.5, 1.0, 2.0), start=1):
+            name = f"{base_name}_P{i}"
+            params = {
+                **base_params,
+                "feature": "projection",
+                "projection_weight": weight
+            }
+            _, prediction, row = validation_candidate(
+                params, settings,
+                data.train, data.validation, name
+            )
+            projection_rows.append({
+                **row,
+                "base_model": base_name,
+                "projection_weight": weight
+            })
+            write_evaluation(
+                cfg.output, f"{name}_validation",
+                prediction, *data.validation, data.names, cfg.error_count
+            )
     save_table(cfg.output / "projection_validation.csv", projection_rows)
 
     # 扩展实验：两个 SVM 的概率融合
