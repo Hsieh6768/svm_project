@@ -39,6 +39,30 @@ def validate(cfg, data):
             prediction, *data.validation, data.names, cfg.error_count
         )
 
+    # 自主策略：在参数搜索最优模型上增加水平、垂直投影特征
+    selected_params = candidates[winner]
+    projection_rows = [
+        {**rows[winner], "model": "P0"}
+    ]
+    for i, weight in enumerate((0.25, 0.5, 1.0, 2.0), start=1):
+        name = f"P{i}"
+        params = {
+            **selected_params,
+            "feature": "projection",
+            "projection_weight": weight
+        }
+
+        _, prediction, row = validation_candidate(
+            params, settings, data.train, data.validation, name
+        )
+        projection_rows.append(row)
+        write_evaluation(
+            cfg.output, f"{name}_validation",
+            prediction, *data.validation, data.names, cfg.error_count
+        )
+
+    save_table(cfg.output / "projection_validation.csv", projection_rows)
+
 
 def run(cfg, stage):
     data = load_dataset(cfg)

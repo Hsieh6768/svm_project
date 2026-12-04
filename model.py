@@ -15,6 +15,20 @@ def pixels(X):
     return X.reshape(len(X), -1)
 
 
+def digits_projection(X, weight=1.0):
+    # 将 64 维原始像素与 16 维行列投影组合。
+    images = np.asarray(X).reshape(-1, 8, 8)
+
+    horizontal = images.mean(axis=2)
+    vertical = images.mean(axis=1)
+
+    return np.hstack((
+        images.reshape(-1, 64),
+        weight * horizontal,
+        weight * vertical
+    ))
+
+
 def hog_features(X, orientations=9, pixels_per_cell=(4, 4),
                  cells_per_block=(2, 2), block_norm="L2-Hys"):
     return np.asarray([hog(im, orientations=orientations, pixels_per_cell=tuple(pixels_per_cell),
@@ -34,6 +48,13 @@ def build_pipeline(parameters, settings):
             raise ValueError(f"未知特征：{feature}")
     if parameters.get("standardize", False):
         steps.append(StandardScaler())
+    if settings["dataset"] == "digits" and parameters.get("feature") == "projection":
+        steps.append(FunctionTransformer(
+            digits_projection,
+            kw_args={
+                "weight": parameters.get("projection_weight", 1.0)
+            }
+        ))
     if parameters.get("pca") is not None:
         steps.append(PCA(n_components=parameters["pca"], svd_solver="full"))
     steps.append(SVC(kernel=parameters["kernel"], C=parameters["C"],
