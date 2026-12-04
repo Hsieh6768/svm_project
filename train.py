@@ -47,7 +47,7 @@ def search_parameters(candidates, settings, train_set, val_set, selection_metric
 
 
 def validate_soft_vote(cfg, data, settings,
-                       d1_params, selected_params, weight_d1=0.5):
+                       d1_params, winner_params, weight_d1=0.5):
     # 两个 SVM 进行概率校准与软投票，只评估验证集。
     if not 0 <= weight_d1 <= 1:
         raise ValueError("weight_d1 必须在 [0, 1] 内")
@@ -59,7 +59,7 @@ def validate_soft_vote(cfg, data, settings,
     # 分别训练两个经过概率校准的 SVM
     for name, params in [
         ("D1", d1_params),
-        ("selected", selected_params)
+        ("winner", winner_params)
     ]:
         model = CalibratedClassifierCV(
             estimator=build_pipeline(params, settings),
@@ -74,7 +74,7 @@ def validate_soft_vote(cfg, data, settings,
             "seconds": seconds
         }
     a = results["D1"]
-    b = results["selected"]
+    b = results["winner"]
 
     # 确保两个模型的概率列对应相同类别
     if not np.array_equal(a["classes"], b["classes"]):
@@ -84,7 +84,7 @@ def validate_soft_vote(cfg, data, settings,
     fused_proba = weight_d1 * a["proba"] + (1 - weight_d1) * b["proba"]
     experiments = [
         ("D1_calibrated", a["proba"], a["seconds"]),
-        ("selected_calibrated", b["proba"], b["seconds"]),
+        ("winner_calibrated", b["proba"], b["seconds"]),
         ("soft_vote", fused_proba, a["seconds"] + b["seconds"])
     ]
     rows = []

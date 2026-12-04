@@ -86,7 +86,7 @@ def validate(cfg, data):
     validate_soft_vote(
         cfg, data, settings,
         d1_params=rbf,
-        selected_params=candidates[winner],
+        winner_params=candidates[winner],
         weight_d1=0.5
     )
 
