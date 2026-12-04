@@ -29,8 +29,14 @@ def validate(cfg, data):
     search_rows, winner = search_parameters(candidates, settings, data.train, data.validation,
                                      cfg.selection_metric)
     save_table(cfg.output / "search_validation.csv", search_rows)
-    freeze_selection(cfg, data, candidates, search_rows, winner, {"baseline": baseline})
-    for name, params in [("D1", rbf), ("selected", candidates[winner])]:
+
+    # 将 D1 纳入最终模型候选，按验证集 Macro-F1 选优
+    final_candidates = candidates + [rbf]
+    final_rows = search_rows + [{**ablation_rows[1], "model": "D1"}]
+    final_winner = max(range(len(final_rows)), key=lambda i: final_rows[i][cfg.selection_metric])
+    freeze_selection(cfg, data, final_candidates, final_rows, final_winner, {"baseline": baseline})
+    # freeze_selection(cfg, data, candidates, search_rows, winner, {"baseline": baseline})
+    for name, params in [("D1", rbf), ("search_winner", candidates[winner])]:
         _, prediction, _ = validation_candidate(
             params, settings, data.train, data.validation, name
         )
