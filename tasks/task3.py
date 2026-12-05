@@ -5,7 +5,7 @@ from data import load_dataset
 from train import search_parameters, freeze_selection, refit_final_models
 from test import evaluate_test
 from utils import save_table
-from visualize import data_summary
+from visualize import data_summary, write_evaluation
 
 
 def validate(cfg, data):
@@ -19,8 +19,9 @@ def validate(cfg, data):
         candidates += [{"feature": "pixels", "kernel": "rbf", "C": c,
                         "gamma": gamma, "standardize": True, "pca": .95}
                        for c, gamma in product(FASHION_EXTENDED_C, FASHION_EXTENDED_GAMMA)]
-    rows, winner = search_parameters(candidates, {"dataset": cfg.dataset, "hog": cfg.hog},
+    prediction, rows, winner = search_parameters(candidates, {"dataset": cfg.dataset, "hog": cfg.hog},
                                      data.train, data.validation, cfg.selection_metric)
+    write_evaluation(cfg.output, "selected_validation", prediction, *data.validation, data.names, cfg.error_count)
     save_table(cfg.output / "feature_comparison.csv", rows[:2])
     save_table(cfg.output / "search_validation.csv", rows)
     freeze_selection(cfg, data, candidates, rows, winner,
