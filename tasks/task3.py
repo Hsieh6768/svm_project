@@ -8,6 +8,11 @@ from utils import save_table
 from visualize import data_summary, write_evaluation
 
 
+EXTENDED_FEATURES = ["pixels", "hog", "hog_coarse", "hog_multiscale", "pixels_hog", "pixels_hog_multiscale"]
+COARSE_FEATURES = {"hog_coarse", "hog_multiscale", "pixels_hog_multiscale"}
+EXTENDED_PCA = [None, .95]
+
+
 def validate(cfg, data):
     baseline = {"feature": "pixels", "kernel": "linear", "C": 1}
     hog_baseline = {**baseline, "feature": "hog"}
@@ -16,9 +21,13 @@ def validate(cfg, data):
     candidates += [{"feature": f, "kernel": "linear", "C": c}
                    for f, c in product(["pixels", "hog"], [c for c in cfg.c_values if c != 1])]
     if cfg.extended:
-        candidates += [{"feature": "pixels", "kernel": "rbf", "C": c,
-                        "gamma": gamma, "standardize": True, "pca": .95}
-                       for c, gamma in product(FASHION_EXTENDED_C, FASHION_EXTENDED_GAMMA)]
+        for f, c, gamma, pca in product(EXTENDED_FEATURES, FASHION_EXTENDED_C,
+                FASHION_EXTENDED_GAMMA,EXTENDED_PCA):
+            candidate = {"feature": f, "kernel": "rbf", "C": c,
+                "gamma": gamma, "standardize": True, "pca": pca}
+            if f in COARSE_FEATURES:
+                candidate["coarse_pixels_per_cell"] = [7, 7]
+            candidates.append(candidate)
     prediction, rows, winner = search_parameters_with_prediction(candidates, {"dataset": cfg.dataset, "hog": cfg.hog},
                                      data.train, data.validation, cfg.selection_metric)
     write_evaluation(cfg.output, "selected_validation", prediction, *data.validation, data.names, cfg.error_count)
