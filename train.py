@@ -35,6 +35,16 @@ def run_comparisons(experiments, settings, train_set, val_set):
     return rows
 
 
+def run_comparisons_with_prediction(experiments, settings, train_set, val_set):
+    predictions = {}
+    rows = []
+    for name, parameters in experiments.items():
+        _, prediction, row = validation_candidate(parameters, settings, train_set, val_set, name)
+        predictions[name] = prediction
+        rows.append(row)
+    return predictions, rows
+
+
 def search_parameters(candidates, settings, train_set, val_set, selection_metric="macro_f1"):
     rows = []
     for i, parameters in enumerate(candidates):
@@ -44,6 +54,19 @@ def search_parameters(candidates, settings, train_set, val_set, selection_metric
     # 平分时选最早列出的候选；候选顺序固定，不使用测试结果或运行耗时破平局。
     winner = max(range(len(rows)), key=lambda i: rows[i][selection_metric])
     return rows, winner
+
+
+def search_parameters_with_prediction(candidates, settings, train_set, val_set, selection_metric="macro_f1"):
+    predictions = []
+    rows = []
+    for i, parameters in enumerate(candidates):
+        print(f"Validation candidate {i+1}/{len(candidates)}: {parameters}", flush=True)
+        _, prediction, row = validation_candidate(parameters, settings, train_set, val_set, f"candidate_{i}")
+        rows.append(row)
+        predictions.append(prediction)
+
+    winner = max(range(len(rows)), key=lambda i: rows[i][selection_metric])
+    return predictions[winner], rows, winner
 
 
 def validate_soft_vote(cfg, data, settings,

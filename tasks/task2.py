@@ -1,7 +1,8 @@
 """Task 2：定义数字对照关系，调用公共训练与测试模块。"""
 from itertools import product
 from data import load_dataset
-from train import run_comparisons, search_parameters, freeze_selection, refit_final_models, validation_candidate, validate_soft_vote
+from train import (freeze_selection, refit_final_models, validation_candidate, validate_soft_vote,
+                   run_comparisons_with_prediction, search_parameters_with_prediction)
 from test import evaluate_test
 from utils import save_table
 from visualize import write_evaluation
@@ -17,7 +18,7 @@ def validate(cfg, data):
                    "D2": {**rbf, "standardize": True},
                    "D3": {**rbf, "standardize": True, "pca": .95}}
     settings = {"dataset": cfg.dataset, "hog": cfg.hog}
-    ablation_rows = run_comparisons(experiments, settings, data.train, data.validation)
+    ablation_predictions, ablation_rows = run_comparisons_with_prediction(experiments, settings, data.train, data.validation)
     save_table(cfg.output / "ablation_validation.csv", ablation_rows)
 
     # 搜索与单变量对照分开：不能把搜索后的总提升归因于其中某个因素。
@@ -26,7 +27,7 @@ def validate(cfg, data):
     candidates += [{"kernel": "rbf", "C": c, "gamma": gamma,
                     "standardize": True, "pca": pca}
                    for c, gamma, pca in product(cfg.c_values, cfg.gamma_values, cfg.pca_values)]
-    search_rows, winner = search_parameters(candidates, settings, data.train, data.validation,
+    winner_prediction, search_rows, winner = search_parameters_with_prediction(candidates, settings, data.train, data.validation,
                                      cfg.selection_metric)
     save_table(cfg.output / "search_validation.csv", search_rows)
 
@@ -36,14 +37,8 @@ def validate(cfg, data):
     final_winner = max(range(len(final_rows)), key=lambda i: final_rows[i][cfg.selection_metric])
     freeze_selection(cfg, data, final_candidates, final_rows, final_winner, {"baseline": baseline})
     # freeze_selection(cfg, data, candidates, search_rows, winner, {"baseline": baseline})
-    for name, params in [("D1", rbf), ("search_winner", candidates[winner])]:
-        _, prediction, _ = validation_candidate(
-            params, settings, data.train, data.validation, name
-        )
-        write_evaluation(
-            cfg.output, f"{name}_validation",
-            prediction, *data.validation, data.names, cfg.error_count
-        )
+    for name, prediction in [("D1", ablation_predictions["D1"]), ("search_winner", winner_prediction)]:
+        write_evaluation(cfg.output, f"{name}_validation", prediction, *data.validation, data.names, cfg.error_count)
 
     # 自主策略：比较 D1、winner 在加入投影特征前后的性能
     projection_bases = [
