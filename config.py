@@ -32,6 +32,7 @@ class ExperimentConfig:
     seed: int = SEED
     extended: bool = False
     download: bool = False
+    handcrafted: bool = False
     digits_test_ratio: float = DIGITS_TEST_RATIO
     digits_val_ratio_in_dev: float = DIGITS_VAL_RATIO_IN_DEV
     fashion_dev_size: int = FASHION_DEV_SIZE
@@ -43,7 +44,6 @@ class ExperimentConfig:
     gamma_values: list = field(default_factory=lambda: list(GAMMA_VALUES))
     pca_values: list = field(default_factory=lambda: list(PCA_VALUES))
     hog: dict = field(default_factory=lambda: dict(HOG_SETTINGS))
-    handcrafted: bool = False
 
 
 def get_task_config(task, **overrides):
