@@ -1,5 +1,8 @@
 """由配置构建完整 Pipeline；不读取数据文件、不执行训练。"""
 import numpy as np
+from math import factorial
+from itertools import permutations
+from numpy.lib.stride_tricks import sliding_window_view
 from skimage.feature import hog, local_binary_pattern
 from sklearn.decomposition import PCA
 from sklearn.pipeline import make_pipeline
@@ -112,6 +115,53 @@ def fashion_symmetry(X):
     return difference.mean(axis=2)
 
 
+def permutation_entropy(x, m=3, tau=1):
+    if m < 2 or tau < 1:
+        raise ValueError("m 必须 >= 2，tau 必须 >= 1")
+    x = np.asarray(x)
+    window_size = (m - 1) * tau + 1
+    if x.shape[-1] < window_size:
+        return np.zeros(x.shape[:-1])
+    windows = sliding_window_view(x, window_size, axis=-1)[..., ::tau]
+    patterns = np.argsort(windows, axis=-1, kind="stable")
+    H = np.zeros(x.shape[:-1], dtype=np.float64)
+    for pattern in permutations(range(m)):
+        p = np.all(patterns == pattern, axis=-1).mean(axis=-1)
+        log_p = np.log2(
+            p,
+            out=np.zeros_like(p),
+            where=p > 0
+        )
+        H -= p * log_p
+    return H / np.log2(factorial(m))
+
+
+def fashion_permutation_entropy(X, batch_size=128):
+    parts = []
+    for start in range(0, len(X), batch_size):
+        images = X[start:start+batch_size]
+        # 1. 行排列熵：28 维
+        rows = np.sqrt(permutation_entropy(images) * permutation_entropy(images[..., ::-1]))
+        # 2. 列排列熵：28 维
+        cols = images.transpose(0, 2, 1)
+        cols = np.sqrt(permutation_entropy(cols) * permutation_entropy(cols[..., ::-1]))
+        # 3. 对角线和反对角线排列熵：42 维
+        diagonals = []
+        for A in (images, images[:, :, ::-1]):
+            for k in range(-10, 11):
+                d = np.diagonal(A, offset=k, axis1=1, axis2=2)
+                pe = (permutation_entropy(d) + permutation_entropy(d[..., ::-1])) / 2
+                diagonals.append(pe)
+        # 4. 局部滑窗排列熵：169 维
+        patches = sliding_window_view(images, (4, 4), axis=(1, 2))[:, ::2, ::2]
+        patches = patches.reshape(len(images), 169, 16)
+        patch_pe = permutation_entropy(patches)
+
+        # 拼接全部 267 维排列熵特征
+        parts.append(np.column_stack((rows, cols, *diagonals, patch_pe)))
+    return np.concatenate(parts, axis=0)
+
+
 def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7),
                      extra_feature=None, lbp_settings=None):
 
@@ -147,6 +197,8 @@ def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7),
             parts.append(fashion_correlation(X))
         elif extra == "symmetry":
             parts.append(fashion_symmetry(X))
+        elif extra == "permutation_entropy":
+            parts.append(fashion_permutation_entropy(X))
         else:
             raise ValueError(f"未知扩展特征：{extra}")
     return np.hstack(parts)

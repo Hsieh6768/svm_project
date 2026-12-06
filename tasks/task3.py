@@ -40,6 +40,7 @@ def validate(cfg, data):
 def validate_handcrafted(cfg, data):
     base = {"kernel": "rbf", "C": 10, "gamma": "scale", "standardize": True, "pca": None}
     fusion = {**base, "feature": "pixels_hog_multiscale", "coarse_pixels_per_cell": [7, 7]}
+    paper = {**base, "feature": "hog", "gamma": 0.001, "hog_settings": {"cells_per_block": [1, 1]}, "lbp_settings": {"P": 16, "R": 2}}
     experiments = {"F0": fusion,
                    "F1": {**fusion, "extra_feature": "projection"},
                    "F2": {**fusion, "extra_feature": "contour_projection"},
@@ -55,7 +56,13 @@ def validate_handcrafted(cfg, data):
                    "F12": {**fusion, "extra_feature": ["lbp_regional", "region_statistics"]},
                    "F13": {**fusion, "extra_feature": ["lbp_regional", "correlation"]},
                    "F14": {**fusion, "extra_feature": ["region_statistics", "correlation"]},
-                   "F15": {**fusion, "extra_feature": ["lbp_regional", "region_statistics", "correlation"]}}
+                   "F15": {**fusion, "extra_feature": ["lbp_regional", "region_statistics", "correlation"]},
+                   "R0": {**paper, "extra_feature": ["lbp_global", "correlation"]},
+                   "R1": {**paper, "extra_feature": ["lbp_global", "correlation", "permutation_entropy"]},
+                   "R2": {**paper, "extra_feature": ["lbp_global", "correlation", "permutation_entropy"], "gamma": "scale"},
+                   "R3": {**fusion, "extra_feature": "permutation_entropy"},
+                   "R4": {**fusion, "extra_feature": ["lbp_regional", "permutation_entropy"]}
+                   }
     settings = {"dataset": cfg.dataset, "hog": cfg.hog}
     predictions, rows = run_comparisons_with_prediction(experiments, settings, data.train, data.validation)
     save_table(cfg.output / "handcrafted_validation.csv", rows)
