@@ -123,22 +123,28 @@ def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7), ex
         parts.append(hog_features(X, **coarse_settings))
     if not parts:
         raise ValueError(f"未知特征：{feature}")
-    if extra_feature == "projection":
-        parts.append(fashion_projection(X))
-    elif extra_feature == "contour_projection":
-        parts.append(fashion_contour_projection(X))
-    elif extra_feature == "region_statistics":
-        parts.append(fashion_region_statistics(X))
-    elif extra_feature == "lbp_global":
-        parts.append(fashion_lbp(X))
-    elif extra_feature == "lbp_regional":
-        parts.append(fashion_lbp(X, regional=True))
-    elif extra_feature == "correlation":
-        parts.append(fashion_correlation(X))
-    elif extra_feature == "symmetry":
-        parts.append(fashion_symmetry(X))
-    elif extra_feature is not None:
-        raise ValueError(f"未知扩展特征：{extra_feature}")
+
+    if extra_feature is None:
+        extra_feature = []
+    elif isinstance(extra_feature, str):
+        extra_feature = [extra_feature]
+    for extra in extra_feature:
+        if extra == "projection":
+            parts.append(fashion_projection(X))
+        elif extra == "contour_projection":
+            parts.append(fashion_contour_projection(X))
+        elif extra == "region_statistics":
+            parts.append(fashion_region_statistics(X))
+        elif extra == "lbp_global":
+            parts.append(fashion_lbp(X))
+        elif extra == "lbp_regional":
+            parts.append(fashion_lbp(X, regional=True))
+        elif extra == "correlation":
+            parts.append(fashion_correlation(X))
+        elif extra == "symmetry":
+            parts.append(fashion_symmetry(X))
+        else:
+            raise ValueError(f"未知扩展特征：{extra}")
     return np.hstack(parts)
 
 
