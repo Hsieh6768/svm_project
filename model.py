@@ -72,18 +72,18 @@ def fashion_region_statistics(X, threshold=0.1):
     return np.column_stack(parts)
 
 
-def fashion_lbp(X, regional=False):
+def fashion_lbp(X, regional=False, P=8, R=1):
     images = np.rint(np.clip(X, 0, 1) * 255).astype(np.uint8)
     features = []
     for img in images:
-        lbp = local_binary_pattern(img, P=8, R=1, method="uniform").astype(np.int32)
+        lbp = local_binary_pattern(img, P=P, R=R, method="uniform").astype(np.int32)
         if regional:
             regions = [lbp[i:i+7, j:j+7]
                        for i in range(0, 28, 7)
                        for j in range(0, 28, 7)]
         else:
             regions = [lbp]
-        parts = [np.bincount(region.ravel(), minlength=10) / region.size
+        parts = [np.bincount(region.ravel(), minlength=P+2) / region.size
                  for region in regions]
         features.append(np.concatenate(parts))
     return np.asarray(features, dtype=np.float32)
@@ -112,7 +112,9 @@ def fashion_symmetry(X):
     return difference.mean(axis=2)
 
 
-def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7), extra_feature=None):
+def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7),
+                     extra_feature=None, lbp_settings=None):
+
     parts = []
     if feature in ("pixels", "pixels_hog", "pixels_hog_multiscale"):
         parts.append(pixels(X))
@@ -124,6 +126,8 @@ def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7), ex
     if not parts:
         raise ValueError(f"未知特征：{feature}")
 
+    if lbp_settings is None:
+        lbp_settings = {}
     if extra_feature is None:
         extra_feature = []
     elif isinstance(extra_feature, str):
@@ -136,9 +140,9 @@ def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7), ex
         elif extra == "region_statistics":
             parts.append(fashion_region_statistics(X))
         elif extra == "lbp_global":
-            parts.append(fashion_lbp(X))
+            parts.append(fashion_lbp(X, **lbp_settings))
         elif extra == "lbp_regional":
-            parts.append(fashion_lbp(X, regional=True))
+            parts.append(fashion_lbp(X, regional=True, **lbp_settings))
         elif extra == "correlation":
             parts.append(fashion_correlation(X))
         elif extra == "symmetry":
@@ -156,9 +160,11 @@ def build_pipeline(parameters, settings):
             fashion_features,
             kw_args={
                 "feature": parameters["feature"],
-                "hog_settings": settings["hog"],
+                # "hog_settings": settings["hog"],
+                "hog_settings": {**settings["hog"], **parameters.get("hog_settings", {})},
                 "coarse_pixels_per_cell": parameters.get("coarse_pixels_per_cell", (7, 7)),
-                "extra_feature": parameters.get("extra_feature")
+                "extra_feature": parameters.get("extra_feature"),
+                "lbp_settings": parameters.get("lbp_settings")
             }
         ))
     """if settings["dataset"] == "fashion":
