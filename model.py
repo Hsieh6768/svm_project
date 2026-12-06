@@ -105,6 +105,13 @@ def fashion_correlation(X):
     return np.hstack((row_corr, col_corr))
 
 
+def fashion_symmetry(X):
+    left = X[:, :, :14]
+    right = X[:, :, 14:][:, :, ::-1]
+    difference = np.abs(left - right)
+    return difference.mean(axis=2)
+
+
 def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7), extra_feature=None):
     parts = []
     if feature in ("pixels", "pixels_hog", "pixels_hog_multiscale"):
@@ -128,6 +135,8 @@ def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7), ex
         parts.append(fashion_lbp(X, regional=True))
     elif extra_feature == "correlation":
         parts.append(fashion_correlation(X))
+    elif extra_feature == "symmetry":
+        parts.append(fashion_symmetry(X))
     elif extra_feature is not None:
         raise ValueError(f"未知扩展特征：{extra_feature}")
     return np.hstack(parts)
