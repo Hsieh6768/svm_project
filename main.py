@@ -35,7 +35,7 @@ def main(argv=None):
     args = parse_args(argv)
     cfg = get_task_config(args.task, output=args.output, data_dir=args.data_dir,
                           indices_dir=args.indices_dir, npz=args.npz,
-                          extended=args.extended, download=args.download)
+                          extended=args.extended, download=args.download, handcrafted=args.handcrafted)
     # 先检查所需产物，避免跳过阶段或误用旧格式的结果目录。
     required = {"refit": "selected_config.json", "test": "refit_manifest.json"}
     if args.stage in required and not (cfg.output / required[args.stage]).exists():
