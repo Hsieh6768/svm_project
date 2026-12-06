@@ -2,7 +2,7 @@
 from itertools import product
 from config import FASHION_EXTENDED_C, FASHION_EXTENDED_GAMMA
 from data import load_dataset
-from train import freeze_selection, refit_final_models, search_parameters_with_prediction
+from train import freeze_selection, refit_final_models, search_parameters_with_prediction, run_comparisons_with_prediction
 from test import evaluate_test
 from utils import save_table
 from visualize import data_summary, write_evaluation
@@ -37,11 +37,34 @@ def validate(cfg, data):
                      {"baseline": baseline, "hog_reference": hog_baseline})
 
 
+def validate_handcrafted(cfg, data):
+    base = {"feature": "pixels_hog_multiscale", "kernel": "rbf", "C": 10, "gamma": "scale",
+        "standardize": True, "pca": None, "coarse_pixels_per_cell": [7, 7]}
+    experiments = {"F0": base, "F1": {**base, "extra_feature": "projection"},
+        "F2": {**base, "extra_feature": "contour_projection"},
+        "F3": {**base, "extra_feature": "region_statistics"}
+    }
+    settings = {"dataset": cfg.dataset, "hog": cfg.hog}
+    predictions, rows = run_comparisons_with_prediction(experiments, settings, data.train, data.validation)
+    save_table(cfg.output / "handcrafted_validation.csv", rows)
+    for name, prediction in predictions.items():
+        write_evaluation(cfg.output, f"{name}_validation", prediction, *data.validation,
+                         data.names, cfg.error_count)
+    winner = max(range(len(rows)), key=lambda i: rows[i][cfg.selection_metric])
+    baseline = {"feature": "pixels", "kernel": "linear", "C": 1}
+    hog_baseline = {**baseline, "feature": "hog"}
+    freeze_selection(cfg, data, list(experiments.values()), rows, winner,
+                     {"baseline": baseline, "hog_reference": hog_baseline})
+
+
 def run(cfg, stage):
     data = load_dataset(cfg)
     if stage == "validate":
         data_summary(cfg.output, [data.train, data.validation, data.test], data.names)
-        validate(cfg, data)
+        if cfg.handcrafted:
+            validate_handcrafted(cfg, data)
+        else:
+            validate(cfg, data)
     elif stage == "refit":
         refit_final_models(cfg, data)
     else:

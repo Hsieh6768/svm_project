@@ -43,6 +43,7 @@ class ExperimentConfig:
     gamma_values: list = field(default_factory=lambda: list(GAMMA_VALUES))
     pca_values: list = field(default_factory=lambda: list(PCA_VALUES))
     hog: dict = field(default_factory=lambda: dict(HOG_SETTINGS))
+    handcrafted: bool = False
 
 
 def get_task_config(task, **overrides):

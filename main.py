@@ -16,6 +16,7 @@ def parse_args(argv=None):
     parser.add_argument("--indices-dir", type=Path, help="数字任务共用的划分索引目录")
     parser.add_argument("--download", action="store_true", help="显式下载官方 Fashion-MNIST")
     parser.add_argument("--extended", action="store_true", help="Task 3 增加 PCA+RBF 候选")
+    parser.add_argument("--handcrafted", action="store_true", help="Task 3 自主特征工程实验")
     args = parser.parse_args(argv)
     if args.task == 1 and args.stage != "validate":
         parser.error("Task 1 只运行 validate，最终测试在 Task 2 完成")
@@ -25,6 +26,8 @@ def parse_args(argv=None):
         parser.error("--npz 与 --download 不能同时使用")
     if args.extended and args.stage != "validate":
         parser.error("--extended 只用于 validate，后续阶段读取已保存的配置")
+    if args.handcrafted and (args.task != 3 or args.stage != "validate" or args.extended):
+        parser.error("--handcrafted 仅用于 Task 3 validate，且不能与 --extended 同时使用")
     return args
 
 

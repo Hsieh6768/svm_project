@@ -18,15 +18,9 @@ def pixels(X):
 def digits_projection(X, weight=1.0):
     # 将 64 维原始像素与 16 维行列投影组合。
     images = np.asarray(X).reshape(-1, 8, 8)
-
     horizontal = images.mean(axis=2)
     vertical = images.mean(axis=1)
-
-    return np.hstack((
-        images.reshape(-1, 64),
-        weight * horizontal,
-        weight * vertical
-    ))
+    return np.hstack((images.reshape(-1, 64), weight * horizontal, weight * vertical))
 
 
 def hog_features(X, orientations=9, pixels_per_cell=(4, 4),
@@ -35,7 +29,50 @@ def hog_features(X, orientations=9, pixels_per_cell=(4, 4),
         cells_per_block=tuple(cells_per_block), block_norm=block_norm) for im in X])
 
 
-def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7)):
+def fashion_projection(X):
+    horizontal = X.mean(axis=2)
+    vertical = X.mean(axis=1)
+    return np.hstack((horizontal, vertical))
+
+
+def fashion_contour_projection(X, threshold=0.1):
+    mask = X > threshold
+    # 灰度投影
+    projection = fashion_projection(X)
+    # 前景投影
+    row_occupancy = mask.mean(axis=2)
+    col_occupancy = mask.mean(axis=1)
+    # 轮廓宽度与高度
+    row_width = np.zeros((len(X), 28))
+    col_height = np.zeros((len(X), 28))
+    for i, img in enumerate(mask):
+        for j in range(28):
+            row = np.flatnonzero(img[j, :])
+            col = np.flatnonzero(img[:, j])
+            if row.size > 0:
+                row_width[i, j] = row[-1] - row[0] + 1
+            if col.size > 0:
+                col_height[i, j] = col[-1] - col[0] + 1
+    return np.hstack((projection, row_occupancy, col_occupancy, row_width / 28, col_height / 28))
+
+
+def fashion_region_statistics(X, threshold=0.1):
+    mask = X > threshold
+    # 计算垂直和水平方向梯度
+    gy, gx = np.gradient(X, axis=(1, 2))
+    magnitude = np.sqrt(gx**2 + gy**2)
+    parts = []
+    for i in range(0, 28, 7):
+        for j in range(0, 28, 7):
+            region = X[:, i:i+7, j:j+7]
+            region_grad = magnitude[:, i:i+7, j:j+7]
+            region_mask = mask[:, i:i+7, j:j+7]
+            parts.extend((region.mean(axis=(1, 2)), region.std(axis=(1, 2)),
+                          region_grad.mean(axis=(1, 2)), region_mask.mean(axis=(1, 2))))
+    return np.column_stack(parts)
+
+
+def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7), extra_feature=None):
     parts = []
     if feature in ("pixels_hog", "pixels_hog_multiscale"):
         parts.append(pixels(X))
@@ -46,6 +83,14 @@ def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7)):
         parts.append(hog_features(X, **coarse_settings))
     if not parts:
         raise ValueError(f"未知特征：{feature}")
+    if extra_feature == "projection":
+        parts.append(fashion_projection(X))
+    elif extra_feature == "contour_projection":
+        parts.append(fashion_contour_projection(X))
+    elif extra_feature == "region_statistics":
+        parts.append(fashion_region_statistics(X))
+    elif extra_feature is not None:
+        raise ValueError(f"未知扩展特征：{extra_feature}")
     return np.hstack(parts)
 
 
@@ -64,7 +109,8 @@ def build_pipeline(parameters, settings):
                 kw_args={
                     "feature": feature,
                     "hog_settings": settings["hog"],
-                    "coarse_pixels_per_cell": parameters.get("coarse_pixels_per_cell", (7, 7))
+                    "coarse_pixels_per_cell": parameters.get("coarse_pixels_per_cell", (7, 7)),
+                    "extra_feature": parameters.get("extra_feature")
                 }
             ))
         else:
