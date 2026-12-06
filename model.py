@@ -1,6 +1,6 @@
 """由配置构建完整 Pipeline；不读取数据文件、不执行训练。"""
 import numpy as np
-from skimage.feature import hog
+from skimage.feature import hog, local_binary_pattern
 from sklearn.decomposition import PCA
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler, FunctionTransformer
@@ -72,6 +72,39 @@ def fashion_region_statistics(X, threshold=0.1):
     return np.column_stack(parts)
 
 
+def fashion_lbp(X, regional=False):
+    images = np.rint(np.clip(X, 0, 1) * 255).astype(np.uint8)
+    features = []
+    for img in images:
+        lbp = local_binary_pattern(img, P=8, R=1, method="uniform").astype(np.int32)
+        if regional:
+            regions = [lbp[i:i+7, j:j+7]
+                       for i in range(0, 28, 7)
+                       for j in range(0, 28, 7)]
+        else:
+            regions = [lbp]
+        parts = [np.bincount(region.ravel(), minlength=10) / region.size
+                 for region in regions]
+        features.append(np.concatenate(parts))
+    return np.asarray(features, dtype=np.float32)
+
+
+def adjacent_correlation(A):
+    a = A[:, :-1, :]
+    b = A[:, 1:, :]
+    a = a - a.mean(axis=2, keepdims=True)
+    b = b - b.mean(axis=2, keepdims=True)
+    numerator = (a * b).sum(axis=2)
+    denominator = np.sqrt((a**2).sum(axis=2) * (b**2).sum(axis=2))
+    return np.divide(numerator, denominator, out=np.zeros_like(numerator), where=denominator > 1e-8)
+
+
+def fashion_correlation(X):
+    row_corr = adjacent_correlation(X)
+    col_corr = adjacent_correlation(X.transpose(0, 2, 1))
+    return np.hstack((row_corr, col_corr))
+
+
 def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7), extra_feature=None):
     parts = []
     if feature in ("pixels", "pixels_hog", "pixels_hog_multiscale"):
@@ -89,6 +122,12 @@ def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7), ex
         parts.append(fashion_contour_projection(X))
     elif extra_feature == "region_statistics":
         parts.append(fashion_region_statistics(X))
+    elif extra_feature == "lbp_global":
+        parts.append(fashion_lbp(X))
+    elif extra_feature == "lbp_regional":
+        parts.append(fashion_lbp(X, regional=True))
+    elif extra_feature == "correlation":
+        parts.append(fashion_correlation(X))
     elif extra_feature is not None:
         raise ValueError(f"未知扩展特征：{extra_feature}")
     return np.hstack(parts)

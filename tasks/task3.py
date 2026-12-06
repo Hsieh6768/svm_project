@@ -47,7 +47,10 @@ def validate_handcrafted(cfg, data):
                    "F4": {**base, "feature": "pixels", "extra_feature": "contour_projection"},
                    "F5": {**base, "feature": "pixels", "extra_feature": "region_statistics"},
                    "F6": {**base, "feature": "hog", "extra_feature": "contour_projection"},
-                   "F7": {**base, "feature": "hog", "extra_feature": "region_statistics"}}
+                   "F7": {**base, "feature": "hog", "extra_feature": "region_statistics"},
+                   "F8": {**fusion, "extra_feature": "lbp_global"},
+                   "F9": {**fusion, "extra_feature": "lbp_regional"},
+                   "F10": {**fusion, "extra_feature": "correlation"}}
     settings = {"dataset": cfg.dataset, "hog": cfg.hog}
     predictions, rows = run_comparisons_with_prediction(experiments, settings, data.train, data.validation)
     save_table(cfg.output / "handcrafted_validation.csv", rows)
