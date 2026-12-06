@@ -74,9 +74,9 @@ def fashion_region_statistics(X, threshold=0.1):
 
 def fashion_features(X, feature, hog_settings, coarse_pixels_per_cell=(7, 7), extra_feature=None):
     parts = []
-    if feature in ("pixels_hog", "pixels_hog_multiscale"):
+    if feature in ("pixels", "pixels_hog", "pixels_hog_multiscale"):
         parts.append(pixels(X))
-    if feature in ("hog_multiscale", "pixels_hog", "pixels_hog_multiscale"):
+    if feature in ("hog", "hog_multiscale", "pixels_hog", "pixels_hog_multiscale"):
         parts.append(hog_features(X, **hog_settings))
     if feature in ("hog_coarse", "hog_multiscale", "pixels_hog_multiscale"):
         coarse_settings = {**hog_settings, "pixels_per_cell": coarse_pixels_per_cell}
@@ -98,6 +98,17 @@ def build_pipeline(parameters, settings):
     steps = []
     if settings["dataset"] == "fashion":
         steps.append(FunctionTransformer(normalize))
+        steps.append(FunctionTransformer(
+            fashion_features,
+            kw_args={
+                "feature": parameters["feature"],
+                "hog_settings": settings["hog"],
+                "coarse_pixels_per_cell": parameters.get("coarse_pixels_per_cell", (7, 7)),
+                "extra_feature": parameters.get("extra_feature")
+            }
+        ))
+    """if settings["dataset"] == "fashion":
+        steps.append(FunctionTransformer(normalize))
         feature = parameters["feature"]
         if feature == "pixels":
             steps.append(FunctionTransformer(pixels))
@@ -114,7 +125,7 @@ def build_pipeline(parameters, settings):
                 }
             ))
         else:
-            raise ValueError(f"未知特征：{feature}")
+            raise ValueError(f"未知特征：{feature}")"""
     if parameters.get("standardize", False):
         steps.append(StandardScaler())
     if settings["dataset"] == "digits" and parameters.get("feature") == "projection":

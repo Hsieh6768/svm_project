@@ -38,11 +38,16 @@ def validate(cfg, data):
 
 
 def validate_handcrafted(cfg, data):
-    base = {"feature": "pixels_hog_multiscale", "kernel": "rbf", "C": 10, "gamma": "scale",
-        "standardize": True, "pca": None, "coarse_pixels_per_cell": [7, 7]}
-    experiments = {"F0": base, "F1": {**base, "extra_feature": "projection"},
-        "F2": {**base, "extra_feature": "contour_projection"},
-        "F3": {**base, "extra_feature": "region_statistics"}}
+    base = {"kernel": "rbf", "C": 10, "gamma": "scale", "standardize": True, "pca": None}
+    fusion = {**base, "feature": "pixels_hog_multiscale", "coarse_pixels_per_cell": [7, 7]}
+    experiments = {"F0": fusion,
+                   "F1": {**fusion, "extra_feature": "projection"},
+                   "F2": {**fusion, "extra_feature": "contour_projection"},
+                   "F3": {**fusion, "extra_feature": "region_statistics"},
+                   "F4": {**base, "feature": "pixels", "extra_feature": "contour_projection"},
+                   "F5": {**base, "feature": "pixels", "extra_feature": "region_statistics"},
+                   "F6": {**base, "feature": "hog", "extra_feature": "contour_projection"},
+                   "F7": {**base, "feature": "hog", "extra_feature": "region_statistics"}}
     settings = {"dataset": cfg.dataset, "hog": cfg.hog}
     predictions, rows = run_comparisons_with_prediction(experiments, settings, data.train, data.validation)
     save_table(cfg.output / "handcrafted_validation.csv", rows)
