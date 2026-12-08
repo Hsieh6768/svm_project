@@ -41,27 +41,27 @@ def validate_handcrafted(cfg, data):
     base = {"kernel": "rbf", "C": 10, "gamma": "scale", "standardize": True, "pca": None}
     fusion = {**base, "feature": "pixels_hog_multiscale", "coarse_pixels_per_cell": [7, 7]}
     paper = {**base, "feature": "hog", "gamma": 0.001, "hog_settings": {"cells_per_block": [1, 1]}, "lbp_settings": {"P": 16, "R": 2}}
-    experiments = {"F0": fusion,
-                   "F1": {**fusion, "extra_feature": "projection"},
-                   "F2": {**fusion, "extra_feature": "contour_projection"},
-                   "F3": {**fusion, "extra_feature": "region_statistics"},
-                   "F4": {**base, "feature": "pixels", "extra_feature": "contour_projection"},
-                   "F5": {**base, "feature": "pixels", "extra_feature": "region_statistics"},
-                   "F6": {**base, "feature": "hog", "extra_feature": "contour_projection"},
-                   "F7": {**base, "feature": "hog", "extra_feature": "region_statistics"},
-                   "F8": {**fusion, "extra_feature": "lbp_global"},
-                   "F9": {**fusion, "extra_feature": "lbp_regional"},
-                   "F10": {**fusion, "extra_feature": "correlation"},
-                   "F11": {**fusion, "extra_feature": "symmetry"},
-                   "F12": {**fusion, "extra_feature": ["lbp_regional", "region_statistics"]},
-                   "F13": {**fusion, "extra_feature": ["lbp_regional", "correlation"]},
-                   "F14": {**fusion, "extra_feature": ["region_statistics", "correlation"]},
-                   "F15": {**fusion, "extra_feature": ["lbp_regional", "region_statistics", "correlation"]},
-                   "R0": {**paper, "extra_feature": ["lbp_global", "correlation"]},
-                   "R1": {**paper, "extra_feature": ["lbp_global", "correlation", "permutation_entropy"]},
-                   "R2": {**paper, "extra_feature": ["lbp_global", "correlation", "permutation_entropy"], "gamma": "scale"},
-                   "R3": {**fusion, "extra_feature": "permutation_entropy"},
-                   "R4": {**fusion, "extra_feature": ["lbp_regional", "permutation_entropy"]}
+    experiments = {"H0": fusion,
+                   "H1": {**fusion, "extra_feature": "projection"},
+                   "H2": {**fusion, "extra_feature": "contour_projection"},
+                   "H3": {**fusion, "extra_feature": "region_statistics"},
+                   "H4": {**base, "feature": "pixels", "extra_feature": "contour_projection"},
+                   "H5": {**base, "feature": "pixels", "extra_feature": "region_statistics"},
+                   "H6": {**base, "feature": "hog", "extra_feature": "contour_projection"},
+                   "H7": {**base, "feature": "hog", "extra_feature": "region_statistics"},
+                   "H8": {**fusion, "extra_feature": "lbp_global"},
+                   "H9": {**fusion, "extra_feature": "lbp_regional"},
+                   "H10": {**fusion, "extra_feature": "correlation"},
+                   "H11": {**fusion, "extra_feature": "symmetry"},
+                   "H12": {**fusion, "extra_feature": ["lbp_regional", "region_statistics"]},
+                   "H13": {**fusion, "extra_feature": ["lbp_regional", "correlation"]},
+                   "H14": {**fusion, "extra_feature": ["region_statistics", "correlation"]},
+                   "H15": {**fusion, "extra_feature": ["lbp_regional", "region_statistics", "correlation"]},
+                   "P0": {**paper, "extra_feature": ["lbp_global", "correlation"]},
+                   "P1": {**paper, "extra_feature": ["lbp_global", "correlation", "permutation_entropy"]},
+                   "P2": {**paper, "extra_feature": ["lbp_global", "correlation", "permutation_entropy"], "gamma": "scale"},
+                   "P3": {**fusion, "extra_feature": "permutation_entropy"},
+                   "P4": {**fusion, "extra_feature": ["lbp_regional", "permutation_entropy"]}
                    }
     settings = {"dataset": cfg.dataset, "hog": cfg.hog}
     predictions, rows = run_comparisons_with_prediction(experiments, settings, data.train, data.validation)
